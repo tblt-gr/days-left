@@ -1,16 +1,19 @@
-# Jours restants
+# Days left (Jours restants)
 
-Widget Android d'écran d'accueil pour l'app Claude : jusqu'à 6 comptes à rebours affichés comme des feuilles d'éphéméride, dans une grille de 3 colonnes sur 2 lignes (remplie de haut en bas, puis de gauche à droite). Style moderne et sobre, en blanc et gris.
+A test repository for **Claude widgets**: Home Screen widgets that run inside the Claude app for Android. The goal is to try out what the Claude widget engine can do, using a small but real example.
 
-## Utilisation
+The widget shows up to 6 countdowns as tear-off calendar sheets, in a fixed grid of 3 columns by 2 rows. Countdowns are sorted by date, nearest first, filling the grid left to right, one row after the other. The style is modern and minimal, in white and grey. The widget's own text is in French.
 
-- **Ajouter un compteur :** appuie sur **+** et écris un nom suivi d'une date, par ex. `Vacances 14/02/2027`, `Noël 25/12` ou `Bac 2027-06-15`. Sans année, le compteur repart chaque année.
-- **Retirer un compteur :** appuie sur **+** et écris seulement son nom.
-- Chaque feuille indique le nombre de jours restants. Dans les grands formats, elle affiche aussi la date, le nombre de semaines et un point par jour restant.
+## Usage
 
-## Fichiers
+- **Add a countdown:** tap **+** and type a name followed by a date, e.g. `Vacances 14/02/2027`, `Noël 25/12` or `Bac 2027-06-15`. Without a year, the countdown restarts every year.
+- **Remove a countdown:** tap **+** and type only its name.
+- Each sheet shows the number of days left. In larger sizes it also shows the date, the number of weeks and one dot per remaining day.
+- Past dates move to the end of the grid.
 
-- `widget.js` : le code du widget (moteur de widgets de l'app Claude, mise en page de type Jetpack Compose).
-- `widget.json` : nom, réglages de saisie et de mise à jour.
+## Files
 
-Ce code tourne dans l'app Claude pour Android. Ce n'est pas une app Android autonome.
+- `widget.js`: the widget code (Claude app widget engine, Jetpack Compose–style layout).
+- `widget.json`: name, input settings and update schedule.
+
+This code runs inside the Claude app for Android. It is not a standalone Android app.

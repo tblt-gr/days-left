@@ -1,7 +1,7 @@
-// Comptes à rebours: jusqu'à 6 feuillets d'éphéméride, grille 3 x 2 remplie de haut en bas puis de gauche à droite. Style moderne sobre, blanc et gris.
+// Comptes à rebours: jusqu'à 6 feuillets d'éphéméride, grille fixe 3 colonnes x 2 lignes, du plus proche au plus lointain, de gauche à droite puis ligne par ligne. Style moderne sobre, blanc et gris.
 const M = Modifier, P = ColorProvider, { Normal, Medium, SemiBold, Bold } = FontWeight, middle = Alignment.CenterVertically;
 const K = { ground: P("#F2F3F5", "#111214"), face: P("#FFFFFF", "#1C1E21"), band: P("#E4E6E9", "#2B2E32"), onBand: P("#2B2D31", "#E6E8EB"), ink: P("#16171A", "#F2F3F5"), soft: P("#5E626A", "#A2A7AF"), sheet1: P("#DDE0E4", "#2A2D31"), sheet2: P("#CDD1D6", "#363A3F"), ghost: P("#FFFFFF", "#1C1E21"), mark: P("#3A3D42", "#C9CDD3"), btn: P("#2B2D31", "#E6E8EB"), onBtn: P("#FFFFFF", "#16171A") };
-const MAX = 6;
+const MAX = 6, COLS = 3, ROWS = 2;
 
 const DAY = 86400000;
 const dayAt = (year, month, day) => Date.UTC(year, month - 1, day) / DAY;
@@ -33,6 +33,8 @@ const parse = text => {
   return null;
 };
 const targetOf = (c, now, zone) => (c.y ? dayAt(c.y, c.mo, c.d) : nextOccurrence(c.mo, c.d, now, zone));
+// Le plus proche d'abord; les dates passées vont à la fin.
+const order = c => (c.n >= 0 ? c.n : 1e6 - (c.n || 0));
 
 widget = {
   initialState: { items: [], next: 1 }, refreshMinutes: 720,
@@ -56,15 +58,15 @@ widget = {
   },
   render(ctx) {
     const W = ctx.width, H = ctx.height, f = ctx.size, fs = ctx.fontScale, E = W < 150 || H < 130 ? 16 : 20, today = dayOf(ctx.now, ctx.timeZone);
-    const list = ctx.state.items.map(c => { const t = targetOf(c, ctx.now, ctx.timeZone); return { ...c, t, n: t === undefined ? NaN : t - today }; }), n = list.length;
-    const rail = f === "wide";
+    const list = ctx.state.items.map(c => { const t = targetOf(c, ctx.now, ctx.timeZone); return { ...c, t, n: t === undefined ? NaN : t - today }; }).sort((a, b) => order(a) - order(b) || a.id - b.id), n = list.length;
+    const rail = f === "wide" && H < 240;
     const add = FilledIconButton(M.size(40), { onClick: action("add"), colors: IconButtonDefaults.filledIconButtonColors({ containerColor: K.btn, contentColor: K.onBtn }) }, Icon("add", M.size(20), { bold: true, contentDescription: "Ajouter ou retirer un compteur" }));
     const gW = W - 2 * E - (rail ? 48 : 0), gH = H - 2 * E - (rail ? 0 : 48);
 
     // Un feuillet: la bande grise avec le nom, le nombre de jours en grand, la pile des feuilles qui restent dessous.
     const leaf = (c, m, lh, lwid) => {
-      const two = c.name.length * 13 * 0.6 > lwid - 14, band = (two ? 2 : 1) * 13 * 1.3 * fs + 8, body = lh - 6 - band - 4;
-      const unitOn = body >= 52 * fs, dateOn = f !== "small" && body >= 96 * fs, moreOn = f !== "small" && body >= 110 * fs && c.n >= 7;
+      const two = c.name.length * 13 * 0.6 * fs > lwid - 12, band = (two ? 2 : 1) * 16 * fs + 8, body = lh - 6 - band - 4;
+      const unitOn = body >= 42 * fs, dateOn = f !== "small" && body >= 96 * fs && lwid >= 76, moreOn = f !== "small" && body >= 110 * fs && c.n >= 7 && lwid >= 76;
       const side = f !== "small" && lwid >= 220 && body >= 90 && body < 230 && c.n >= 1, dotsOn = f !== "small" && c.n >= 1 && (side || (body >= 230 && lwid >= 80));
       const tw = side ? lwid / 2 - 16 : lwid - 12, words = (unitOn ? 18 * fs : 0) + (dateOn ? 22 * fs : 0) + (moreOn ? 22 * fs : 0);
       const top = Math.max(17, Math.min(side ? 80 : dotsOn ? 72 : 140, tw / (hero => hero.length * 0.62)(c.n >= 1 ? String(c.n) : "Jour J"), ((dotsOn && !side ? body * 0.5 : body) - words) / 1.25));
@@ -77,25 +79,22 @@ widget = {
       const sheets = c.n >= 2 ? 2 : c.n === 1 ? 1 : 0, small = { fontSize: 13, color: K.soft, letterSpacing: 0, maxLines: 1, textAlign: TextAlign.Center };
       return Column(m,
         Column(M.weight(1).fillMaxWidth().clip(RoundedCornerShape(12)).background(K.face),
-          Box(M.fillMaxWidth().background(K.band).padding({ horizontal: 6, vertical: 4 }), { contentAlignment: Alignment.Center },
-            Text(c.name, M.fillMaxWidth(), { fontSize: 13, fontWeight: Medium, color: K.onBand, letterSpacing: 0, maxLines: 2, lineHeight: 16, overflow: TextOverflow.Ellipsis, textAlign: TextAlign.Center })),
+          Box(M.fillMaxWidth().background(K.band).padding({ horizontal: 4, vertical: 4 }), { contentAlignment: Alignment.Center },
+            Text(c.name, M.fillMaxWidth(), { fontSize: 13, fontWeight: Medium, color: K.onBand, letterSpacing: 0, maxLines: 2, lineHeight: 16, textAlign: TextAlign.Center, autoSize: TextAutoSize.StepBased({ minFontSize: 9, maxFontSize: 13 }) })),
           (side ? kids => Row(M.weight(1).fillMaxWidth().padding({ horizontal: 8, vertical: 6 }), { verticalAlignment: middle, horizontalArrangement: Arrangement.spacedBy(8) },
             Column(M.weight(1).fillMaxHeight(), { verticalArrangement: Arrangement.Center, horizontalAlignment: Alignment.CenterHorizontally }, kids), field(M.weight(1).fillMaxHeight()))
-            : kids => Column(M.weight(1).fillMaxWidth().padding({ horizontal: 6, vertical: 2 }), { verticalArrangement: Arrangement.Center, horizontalAlignment: Alignment.CenterHorizontally }, kids, dotsOn && left >= 40 ? field(M.weight(1).fillMaxWidth().padding({ top: 8 })) : null))([
-            Text(hero, M.fillMaxWidth().weight(1, false), { fontSize: top, fontWeight: SemiBold, color: K.ink, letterSpacing: 0, maxLines: 1, textAlign: TextAlign.Center, fontFeatureSettings: "tnum", autoSize: TextAutoSize.StepBased({ minFontSize: 13, maxFontSize: top }) }),
-            unitOn ? Text(unit, M.fillMaxWidth(), { ...small, autoSize: TextAutoSize.StepBased({ minFontSize: 10, maxFontSize: 13 }) }) : null,
-            dateOn && c.t !== undefined ? Text(sayDay(c.t, ctx.locale, { day: "numeric", month: "short", year: c.y ? "numeric" : undefined }), M.fillMaxWidth().padding({ top: 6 }), { ...small, autoSize: TextAutoSize.StepBased({ minFontSize: 10, maxFontSize: 13 }) }) : null,
-            moreOn ? Text(more, M.fillMaxWidth().padding({ top: 4 }), { ...small, autoSize: TextAutoSize.StepBased({ minFontSize: 10, maxFontSize: 13 }) }) : null])),
+            : kids => Column(M.weight(1).fillMaxWidth().padding({ horizontal: 4, vertical: 2 }), { verticalArrangement: Arrangement.Center, horizontalAlignment: Alignment.CenterHorizontally }, kids, dotsOn && left >= 40 ? field(M.weight(1).fillMaxWidth().padding({ top: 8 })) : null))([
+            Text(hero, M.fillMaxWidth().weight(1, false), { fontSize: top, fontWeight: SemiBold, color: K.ink, letterSpacing: 0, maxLines: 1, textAlign: TextAlign.Center, fontFeatureSettings: "tnum", autoSize: TextAutoSize.StepBased({ minFontSize: 11, maxFontSize: top }) }),
+            unitOn ? Text(unit, M.fillMaxWidth(), { ...small, autoSize: TextAutoSize.StepBased({ minFontSize: 9, maxFontSize: 13 }) }) : null,
+            dateOn && c.t !== undefined ? Text(sayDay(c.t, ctx.locale, { day: "numeric", month: "short", year: c.y ? "numeric" : undefined }), M.fillMaxWidth().padding({ top: 6 }), { ...small, autoSize: TextAutoSize.StepBased({ minFontSize: 9, maxFontSize: 13 }) }) : null,
+            moreOn ? Text(more, M.fillMaxWidth().padding({ top: 4 }), { ...small, autoSize: TextAutoSize.StepBased({ minFontSize: 9, maxFontSize: 13 }) }) : null])),
         Box(M.fillMaxWidth().padding({ horizontal: 6 }).height(3).alpha(sheets >= 1 ? 1 : 0).background(K.sheet1, RoundedCornerShape({ bottomStart: 3, bottomEnd: 3 }))),
         Box(M.fillMaxWidth().padding({ horizontal: 12 }).height(3).alpha(sheets >= 2 ? 1 : 0).background(K.sheet2, RoundedCornerShape({ bottomStart: 3, bottomEnd: 3 }))));
     };
 
-    // La grille: 2 lignes (3 en haut quand c'est étroit), remplie colonne par colonne. Les cases vides ne s'affichent pas.
-    const R0 = rail || W >= 300 ? 2 : 3, R = Math.max(1, Math.min(R0, n)), C = Math.ceil(n / R);
-    const lw = (gW - (C - 1) * 8) / C, lh = (gH - (R - 1) * 8) / R;
-    const bandOf = c => (c.name.length * 13 * 0.6 > lw - 14 ? 2 : 1) * 13 * 1.3 * fs + 8;
-    const wordOk = c => Math.max(...c.name.split(/\s+/).map(w => w.length)) * 13 * 0.62 * fs <= lw - 14 && c.name.length * 13 * 0.6 * fs <= 2 * (lw - 14) * 0.85;
-    const gridOk = lw >= 60 * fs && C <= 3 && list.every(c => wordOk(c) && lh - 10 - bandOf(c) >= 44 * fs);
+    // La grille: toujours 3 colonnes x 2 lignes, remplie de gauche à droite puis ligne par ligne. Les cases vides gardent leur place et ne s'affichent pas.
+    const lw = (gW - (COLS - 1) * 8) / COLS, lh = (gH - (ROWS - 1) * 8) / ROWS;
+    const gridOk = lw >= 44 * fs && lh >= 64 * fs;
     let body;
     if (n === 0) {
       body = Column(M.weight(1).fillMaxWidth().clip(RoundedCornerShape(12)).background(K.ghost),
@@ -105,9 +104,9 @@ widget = {
           Text("Ajoute une date", M.fillMaxWidth().padding({ horizontal: 8 }), { fontSize: 13, fontWeight: SemiBold, color: K.ink, letterSpacing: 0, maxLines: 3, textAlign: TextAlign.Center }),
           gH >= 120 && W >= 250 || gH >= 200 ? Text("ex. Noël 25/12", M.fillMaxWidth().padding({ horizontal: 8 }), { fontSize: 13, color: K.soft, letterSpacing: 0, maxLines: 2, textAlign: TextAlign.Center }) : null));
     } else if (gridOk) {
-      body = Row(M.weight(1).fillMaxWidth(), { horizontalArrangement: Arrangement.spacedBy(8) },
-        Array.from({ length: C }, (_, col) => Column(M.weight(1).fillMaxHeight(), { verticalArrangement: Arrangement.spacedBy(8) },
-          Array.from({ length: R }, (_, row) => { const c = list[col * R + row]; return c ? leaf(c, M.weight(1).fillMaxWidth(), lh, lw) : Spacer(M.weight(1)); }))));
+      body = Column(M.weight(1).fillMaxWidth(), { verticalArrangement: Arrangement.spacedBy(8) },
+        Array.from({ length: ROWS }, (_, row) => Row(M.weight(1).fillMaxWidth(), { horizontalArrangement: Arrangement.spacedBy(8) },
+          Array.from({ length: COLS }, (_, col) => { const c = list[row * COLS + col]; return c ? leaf(c, M.weight(1).fillMaxHeight(), lh, lw) : Spacer(M.weight(1)); }))));
     } else {
       const k = Math.max(1, Math.min(n, Math.floor(gH / (96 * Math.min(fs, 1.3))))), ph = gH / k;
       body = LazyColumn(M.weight(1).fillMaxWidth(), items(list, { key: c => c.id }, c => leaf(c, M.fillMaxWidth().fillParentMaxHeight(1 / k).padding({ bottom: k > 1 ? 6 : 0 }), ph - (k > 1 ? 6 : 0), gW)));
